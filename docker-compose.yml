@@ -1,0 +1,45 @@
+services:
+  localstack:
+    image: localstack/localstack:latest
+    container_name: greythr-localstack
+    ports:
+      - "${LOCALSTACK_HOST_PORT:-4566}:4566"
+    environment:
+      AWS_DEFAULT_REGION: us-east-1
+      SERVICES: dynamodb
+      TABLE_NAME: EmployeeAttendance
+      DEBUG: "0"
+      LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_AUTH_TOKEN:-}
+      LOCALSTACK_ACKNOWLEDGE_ACCOUNT_REQUIREMENT: ${LOCALSTACK_ACKNOWLEDGE_ACCOUNT_REQUIREMENT:-1}
+    volumes:
+      - localstack-data:/var/lib/localstack
+      - ./attendance-seed.json:/usr/local/share/localstack/attendance-seed.json:ro
+      - ./init/01-bootstrap.sh:/etc/localstack/init/ready.d/01-bootstrap.sh:ro
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bash",
+          "-c",
+          "curl -fsS http://localhost:4566/_localstack/health | grep -q '\"dynamodb\": \"available\"'",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  dynamodb-admin:
+    image: aaronshaf/dynamodb-admin:latest
+    container_name: greythr-dynamodb-admin
+    depends_on:
+      localstack:
+        condition: service_healthy
+    ports:
+      - "${DYNAMODB_ADMIN_HOST_PORT:-8001}:8001"
+    environment:
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      DYNAMO_ENDPOINT: http://localstack:4566
+
+volumes:
+  localstack-data:
